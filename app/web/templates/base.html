@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Multi-Agent AI Engineering System{% endblock %}</title>
+    <meta name="description" content="Autonomous Multi-Agent AI System for Automated Software Development, Testing, Bug Severity Prediction, and Self-Healing.">
+    <link rel="stylesheet" href="/static/css/style.css">
+    {% block head %}{% endblock %}
+</head>
+<body {% block body_attrs %}{% endblock %}>
+
+    <!-- Global Navigation -->
+    <header class="navbar">
+        <a href="/" class="nav-brand">
+            <div class="brand-icon">&lambda;</div>
+            <div>
+                <span class="brand-title">Multi-Agent SWE</span>
+                <span class="brand-badge">B.Tech Capstone</span>
+            </div>
+        </a>
+
+        <ul class="nav-links">
+            <li><a href="/" class="{% if active_page == 'index' %}active{% endif %}">Create Project</a></li>
+            <li><a href="/rag" class="{% if active_page == 'rag' %}active{% endif %}">RAG Knowledge Base</a></li>
+            <li><a href="/history" class="{% if active_page == 'history' %}active{% endif %}">Run History</a></li>
+        </ul>
+
+        <div class="nav-status-indicators">
+            <div class="pill-indicator" title="LLM Provider">
+                <span class="dot"></span>
+                <span>Mistral AI</span>
+            </div>
+            <div class="pill-indicator" title="Execution Engine">
+                <span class="dot"></span>
+                <span>Docker Sandbox</span>
+            </div>
+            <div class="pill-indicator" title="Database">
+                <span class="dot"></span>
+                <span>Supabase / pgvector</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p><b>Multi-Agent AI System for Automated Software Development & Testing</b> &bull; B.Tech Computer Science & Engineering Capstone</p>
+        <p style="margin-top: 0.35rem; font-size: 0.78rem;">Powered by LangGraph &bull; Mistral AI &bull; Supabase pgvector &bull; scikit-learn &bull; Docker &bull; Pytest</p>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

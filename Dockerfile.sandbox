@@ -1,0 +1,18 @@
+FROM python:3.11-slim
+
+# Prevent writing .pyc files and enable unbuffered logging
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /sandbox
+
+# Install minimal test runner dependencies
+RUN pip install --no-cache-dir pytest==8.1.1 ruff==0.3.4
+
+# Create unprivileged sandbox user
+RUN useradd -m -u 1000 sandboxuser && \
+    chown -R sandboxuser:sandboxuser /sandbox
+
+USER sandboxuser
+
+CMD ["pytest", "-v", "--tb=short"]

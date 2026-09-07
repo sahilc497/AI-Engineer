@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}{{ project.title }} — Project Run{% endblock %}
+
+{% block body_attrs %}data-run-id="{{ project.id }}"{% endblock %}
+
+{% block content %}
+<!-- Project Header Card -->
+<div class="card" style="margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+                <h1 style="font-size: 1.8rem; font-weight: 700;">{{ project.title }}</h1>
+                <span id="runStatusBadge" data-status="{{ project.status }}" class="badge {% if project.status == 'COMPLETED' or project.status == 'HEALED' %}badge-pass{% elif project.status == 'FAILED' %}badge-critical{% else %}badge-medium{% endif %}">
+                    {{ project.status }}
+                </span>
+            </div>
+            <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 800px;">
+                <b>Requirement:</b> {{ project.requirement }}
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+            {% if project.zip_path %}
+            <a href="/api/project/{{ project.id }}/download/zip" class="btn btn-primary">
+                <span>📦</span>
+                <span>Download ZIP</span>
+            </a>
+            {% endif %}
+
+            {% if project.pdf_report_path %}
+            <a href="/api/project/{{ project.id }}/download/pdf" class="btn btn-secondary" target="_blank">
+                <span>📄</span>
+                <span>View PDF Report</span>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Quick Run Metrics -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-subtle);">
+        <div>
+            <div style="font-size: 0.75rem; color: var(--text-dim);">EXECUTION ENGINE</div>
+            <div style="font-weight: 600; font-size: 1.05rem; color: var(--accent-cyan);">{{ project.execution_mode | upper }}</div>
+        </div>
+        <div>
+            <div style="font-size: 0.75rem; color: var(--text-dim);">TESTS PASSED</div>
+            <div style="font-weight: 600; font-size: 1.05rem; color: var(--accent-emerald);">{{ project.total_tests_passed }} PASS</div>
+        </div>
+        <div>
+            <div style="font-size: 0.75rem; color: var(--text-dim);">TESTS FAILED</div>
+            <div class="{% if project.total_tests_failed > 0 %}text-critical{% else %}text-dim{% endif %}" style="font-weight: 600; font-size: 1.05rem;">
+                {{ project.total_tests_failed }} FAIL
+            </div>
+        </div>
+        <div>
+            <div style="font-size: 0.75rem; color: var(--text-dim);">REPAIR ITERATIONS</div>
+            <div style="font-weight: 600; font-size: 1.05rem;">{{ project.iterations_used }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab Navigation -->
+<div class="tab-nav">
+    <button class="tab-btn active" data-tab="tab-overview">Architecture Spec</button>
+    <button class="tab-btn" data-tab="tab-source">Source Code ({{ source_files | length }})</button>
+    <button class="tab-btn" data-tab="tab-tests">Pytest Suite ({{ test_files | length }})</button>
+    <button class="tab-btn" data-tab="tab-sandbox">Sandbox & Logs</button>
+    <button class="tab-btn" data-tab="tab-severity">ML Bug Severity</button>
+    <button class="tab-btn" data-tab="tab-healing">Self-Healing Audit</button>
+</div>
+
+<!-- Tab 1: Architecture Spec -->
+<div id="tab-overview" class="tab-pane active">
+    <div class="card">
+        <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">Architectural Specification</h3>
+        {% if project.spec %}
+            <p style="color: var(--text-muted); margin-bottom: 1.25rem;">{{ project.spec.get('summary', '') }}</p>
+
+            <div style="margin-bottom: 1.5rem;">
+                <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin-bottom: 0.5rem;">Core Features:</h4>
+                <ul style="padding-left: 1.25rem; color: var(--text-main);">
+                    {% for f in project.spec.get('core_features', []) %}
+                        <li style="margin-bottom: 0.35rem;">{{ f }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin-bottom: 0.5rem;">Identified Edge Cases:</h4>
+                <ul style="padding-left: 1.25rem; color: var(--text-main);">
+                    {% for ec in project.spec.get('edge_cases', []) %}
+                        <li style="margin-bottom: 0.35rem;">{{ ec }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div>
+                <h4 style="font-size: 0.95rem; color: var(--accent-cyan); margin-bottom: 0.5rem;">Target Architecture:</h4>
+                <p style="color: var(--text-muted);">{{ project.spec.get('architecture_pattern', 'Modular Service') }}</p>
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted);">Specification analysis in progress...</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Tab 2: Source Code -->
+<div id="tab-source" class="tab-pane">
+    {% if source_files %}
+        {% for path, content in source_files.items() %}
+        <div class="code-viewer">
+            <div class="code-header">
+                <span>📁 {{ path }}</span>
+                <span>{{ content | length }} bytes</span>
+            </div>
+            <div class="code-content">{{ content }}</div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="card"><p style="color: var(--text-muted);">No source files generated yet.</p></div>
+    {% endif %}
+</div>
+
+<!-- Tab 3: Pytest Suite -->
+<div id="tab-tests" class="tab-pane">
+    {% if test_files %}
+        {% for path, content in test_files.items() %}
+        <div class="code-viewer">
+            <div class="code-header">
+                <span>🧪 {{ path }}</span>
+                <span>{{ content | length }} bytes</span>
+            </div>
+            <div class="code-content">{{ content }}</div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="card"><p style="color: var(--text-muted);">No test files generated yet.</p></div>
+    {% endif %}
+</div>
+
+<!-- Tab 4: Sandbox & Logs -->
+<div id="tab-sandbox" class="tab-pane">
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <h3 style="margin-bottom: 0.75rem; font-size: 1.1rem;">Docker Sandbox Test Execution</h3>
+        {% if latest_execution %}
+            <div style="display: flex; gap: 1.5rem; margin-bottom: 1rem; font-size: 0.9rem;">
+                <div><b>Exit Code:</b> {{ latest_execution.exit_code }}</div>
+                <div><b>Duration:</b> {{ latest_execution.duration_seconds | round(2) }}s</div>
+                <div><b>Status:</b> {% if latest_execution.exit_code == 0 %}<span style="color: var(--accent-emerald);">ALL TESTS PASSED</span>{% else %}<span style="color: var(--sev-critical);">FAILURES DETECTED</span>{% endif %}</div>
+            </div>
+            <div class="code-viewer">
+                <div class="code-header"><span>Pytest Output</span></div>
+                <div class="code-content">{{ latest_execution.raw_output }}</div>
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted);">No test execution recorded yet.</p>
+        {% endif %}
+    </div>
+
+    <!-- Live Agent Logs Terminal -->
+    <div class="terminal-window">
+        <div class="terminal-header">
+            <span class="terminal-dot dot-red"></span>
+            <span class="terminal-dot dot-yellow"></span>
+            <span class="terminal-dot dot-green"></span>
+            <span style="margin-left: 0.5rem; font-size: 0.75rem; color: var(--text-dim);">Agent Orchestrator Live Stream</span>
+        </div>
+        <div id="terminalOutput" class="terminal-body">
+            {% for log in logs %}
+            <div class="log-line">{{ log }}</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Tab 5: ML Bug Severity -->
+<div id="tab-severity" class="tab-pane">
+    <div class="card">
+        <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">Machine Learning Bug Severity Prediction</h3>
+        {% if bug_diagnostic %}
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+                <span class="badge {% if bug_diagnostic.predicted_severity == 'Critical' %}badge-critical{% elif bug_diagnostic.predicted_severity == 'High' %}badge-high{% elif bug_diagnostic.predicted_severity == 'Medium' %}badge-medium{% else %}badge-low{% endif %}" style="font-size: 1rem; padding: 0.4rem 1rem;">
+                    {{ bug_diagnostic.predicted_severity | upper }} SEVERITY
+                </span>
+                <span style="color: var(--text-muted); font-size: 0.95rem;">
+                    Model Confidence: <b>{{ (bug_diagnostic.severity_confidence * 100) | round(1) }}%</b>
+                </span>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <h4 style="font-size: 0.92rem; color: var(--accent-cyan); margin-bottom: 0.4rem;">Primary Error Classification:</h4>
+                <p style="color: var(--text-main); font-family: 'JetBrains Mono', monospace; background: rgba(0,0,0,0.3); padding: 0.6rem; border-radius: 6px;">
+                    {{ bug_diagnostic.error_type }}
+                </p>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <h4 style="font-size: 0.92rem; color: var(--accent-cyan); margin-bottom: 0.4rem;">Root Cause Diagnosis:</h4>
+                <p style="color: var(--text-muted);">{{ bug_diagnostic.root_cause }}</p>
+            </div>
+
+            {% if bug_diagnostic.stack_trace %}
+            <div>
+                <h4 style="font-size: 0.92rem; color: var(--accent-cyan); margin-bottom: 0.4rem;">Stack Trace Sample:</h4>
+                <div class="code-viewer">
+                    <div class="code-content" style="max-height: 200px;">{{ bug_diagnostic.stack_trace }}</div>
+                </div>
+            </div>
+            {% endif %}
+        {% else %}
+            <p style="color: var(--accent-emerald);">✨ No bugs encountered or zero active failures.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Tab 6: Self-Healing Audit -->
+<div id="tab-healing" class="tab-pane">
+    <div class="card">
+        <h3 style="margin-bottom: 1rem; font-size: 1.2rem;">Autonomous Self-Healing Audit Trail</h3>
+        {% if repairs %}
+            <div class="table-responsive">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>Iteration</th>
+                            <th>Severity</th>
+                            <th>Patched Files</th>
+                            <th>Explanation</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in repairs %}
+                        <tr>
+                            <td>#{{ r.iteration }}</td>
+                            <td><span class="badge badge-medium">{{ r.severity }}</span></td>
+                            <td style="font-family: monospace;">{{ r.patched_files | join(', ') }}</td>
+                            <td>{{ r.explanation }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p style="color: var(--text-muted);">No automated repairs were necessary. All tests validated on the first execution cycle!</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Execution History — Multi-Agent SWE{% endblock %}
+
+{% block content %}
+<section class="hero-section" style="margin-bottom: 2rem;">
+    <h1 class="hero-title" style="font-size: 2.2rem;">Multi-Agent Project History</h1>
+    <p class="hero-subtitle">
+        Review previous automated development runs, test results, self-healing diagnostics, and download generated project packages.
+    </p>
+</section>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Completed and In-Progress Runs</h2>
+        <a href="/" class="btn btn-primary" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">+ New Requirement</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Project / Requirement</th>
+                    <th>Status</th>
+                    <th>Tests</th>
+                    <th>Repairs</th>
+                    <th>Execution Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if runs %}
+                    {% for run in runs %}
+                    <tr>
+                        <td>
+                            <a href="/project/{{ run.id }}" style="color: var(--text-main); font-weight: 600; text-decoration: none;">
+                                {{ run.title }}
+                            </a>
+                            <div style="font-size: 0.78rem; color: var(--text-dim); max-width: 350px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                {{ run.requirement }}
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge {% if run.status == 'COMPLETED' or run.status == 'HEALED' %}badge-pass{% elif run.status == 'FAILED' %}badge-critical{% else %}badge-medium{% endif %}">
+                                {{ run.status }}
+                            </span>
+                        </td>
+                        <td>
+                            <span style="color: var(--accent-emerald); font-weight: 600;">{{ run.total_tests_passed }}P</span> /
+                            <span class="{% if run.total_tests_failed > 0 %}text-critical{% else %}text-dim{% endif %}">{{ run.total_tests_failed }}F</span>
+                        </td>
+                        <td>{{ run.iterations_used }}</td>
+                        <td style="color: var(--text-muted); font-size: 0.85rem;">
+                            {{ run.created_at.strftime('%Y-%m-%d %H:%M') if run.created_at else 'Recent' }}
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <a href="/project/{{ run.id }}" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.78rem;">View Details</a>
+                                {% if run.zip_path %}
+                                <a href="/api/project/{{ run.id }}/download/zip" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.78rem;" title="Download ZIP">📦 ZIP</a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-dim); padding: 2.5rem;">
+                            No previous project runs recorded yet. Start by generating a project from the homepage!
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

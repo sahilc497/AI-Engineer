@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Create Project — Multi-Agent AI Software Engineer{% endblock %}
+
+{% block content %}
+<section class="hero-section">
+    <h1 class="hero-title">Automated Software Engineering & Self-Healing</h1>
+    <p class="hero-subtitle">
+        Specify your requirements. Multiple autonomous AI agents will architect, retrieve knowledge via RAG, write modular source code, run tests inside an isolated Docker sandbox, classify bug severity via ML, self-heal failures, and bundle complete artifacts.
+    </p>
+</section>
+
+<!-- Pipeline Visual Roadmap -->
+<div class="pipeline-track">
+    <div class="pipeline-step">
+        <div class="step-number">01</div>
+        <div class="step-label">Requirement</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">02</div>
+        <div class="step-label">RAG Knowledge</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">03</div>
+        <div class="step-label">Code Generator</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">04</div>
+        <div class="step-label">Code Reviewer</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">05</div>
+        <div class="step-label">Test Suite</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">06</div>
+        <div class="step-label">Docker Sandbox</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">07</div>
+        <div class="step-label">Root Cause</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">08</div>
+        <div class="step-label">ML Severity</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">09</div>
+        <div class="step-label">Self Healing</div>
+    </div>
+    <div class="pipeline-step">
+        <div class="step-number">10</div>
+        <div class="step-label">Report & ZIP</div>
+    </div>
+</div>
+
+<!-- Project Generator Form -->
+<div class="card" style="max-width: 860px; margin: 0 auto;">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span>&plus;</span>
+            <span>New Software Requirement</span>
+        </h2>
+        <span class="pill-indicator">Orchestrated by LangGraph</span>
+    </div>
+
+    <form action="/project/generate" method="POST">
+        <div class="form-group">
+            <label for="requirementInput" class="form-label">Software Requirement / Specification Prompt</label>
+            <textarea
+                id="requirementInput"
+                name="requirement"
+                class="form-textarea"
+                placeholder="Describe your software requirement in detail. (e.g. Build a Banking Transaction Ledger that handles deposits, withdrawals, overdraft limits, interest accrual, and transaction history logging with strict boundary validation.)"
+                required
+            ></textarea>
+
+            <div style="margin-top: 0.6rem;">
+                <span style="font-size: 0.78rem; color: var(--text-dim);">Quick Templates:</span>
+                <div class="prompt-chips">
+                    <button type="button" class="prompt-chip" data-prompt="Build a Banking Transaction Ledger system with account creation, deposits, withdrawals, overdraft limits, compound interest calculation, and validation checks.">
+                        🏦 Banking Ledger & Interest
+                    </button>
+                    <button type="button" class="prompt-chip" data-prompt="Build a Token Bucket Rate Limiter with configurable bucket capacity, refill rate per second, burst allowance, and client IP tracking.">
+                        ⏱️ Token Bucket Rate Limiter
+                    </button>
+                    <button type="button" class="prompt-chip" data-prompt="Build an In-Memory Key-Value Store with TTL expiration, atomic increment/decrement, snapshot export to JSON, and key pattern filtering.">
+                        🔑 In-Memory KV Store with TTL
+                    </button>
+                    <button type="button" class="prompt-chip" data-prompt="Build an E-Commerce Cart & Discount Pricing Calculator with percentage coupons, buy-one-get-one rules, tax rates, and currency rounding.">
+                        🛒 E-Commerce Cart & Pricing
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="executionMode" class="form-label">Sandbox Execution Mode</label>
+                <select id="executionMode" name="execution_mode" class="form-select">
+                    <option value="docker" selected>Docker Container (Strict Isolation)</option>
+                    <option value="local">Local Subprocess (Restricted Fallback)</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="maxIterations" class="form-label">Max Self-Healing Iterations</label>
+                <select id="maxIterations" name="max_iterations" class="form-select">
+                    <option value="3" selected>3 Repair Iterations</option>
+                    <option value="2">2 Repair Iterations</option>
+                    <option value="1">1 Repair Iteration</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+            <button type="submit" class="btn btn-primary" style="padding: 0.85rem 2rem; font-size: 1rem;">
+                <span>🚀</span>
+                <span>Launch Autonomous Agents</span>
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}RAG Knowledge Base — Multi-Agent SWE{% endblock %}
+
+{% block content %}
+<section class="hero-section" style="margin-bottom: 2rem;">
+    <h1 class="hero-title" style="font-size: 2.2rem;">Project Knowledge Base & Vector Store</h1>
+    <p class="hero-subtitle">
+        Ingest architecture documents, API schemas, design guidelines, and code files. Agents retrieve this knowledge via Supabase pgvector to tailor generated code.
+    </p>
+</section>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+    <!-- Upload Card -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <span>📤</span>
+                <span>Ingest New Document</span>
+            </h2>
+            <span class="pill-indicator">PDF, DOCX, TXT, JSON, Code</span>
+        </div>
+
+        <form action="/api/rag/upload" method="POST" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="docFile" class="form-label">Select Document File</label>
+                <input type="file" id="docFile" name="file" class="form-input" required accept=".pdf,.docx,.doc,.txt,.md,.json,.py">
+            </div>
+
+            <div class="form-group">
+                <label for="categoryInput" class="form-label">Category / Tag</label>
+                <input type="text" id="categoryInput" name="category" class="form-input" placeholder="e.g. Architecture Guideline, API Standard">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+                <span>⚡</span>
+                <span>Chunk, Embed & Ingest into pgvector</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Storage Statistics -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <span>📊</span>
+                <span>Vector Store Health</span>
+            </h2>
+            <span class="pill-indicator">pgvector <=> Cosine</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div>
+                <div style="color: var(--text-dim); font-size: 0.8rem;">TOTAL INGESTED DOCUMENTS</div>
+                <div style="font-size: 1.8rem; font-weight: 700; color: var(--accent-cyan);">{{ documents | length }}</div>
+            </div>
+            <div>
+                <div style="color: var(--text-dim); font-size: 0.8rem;">EMBEDDING ENGINE</div>
+                <div style="font-size: 1.1rem; font-weight: 600;">Mistral Embeddings (1024-dim)</div>
+            </div>
+            <div>
+                <div style="color: var(--text-dim); font-size: 0.8rem;">VECTOR INDEXING</div>
+                <div style="font-size: 0.95rem; color: var(--accent-emerald);">Active (Supabase PostgreSQL / pgvector)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Document List Table -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Ingested Knowledge Documents</h3>
+        <span style="font-size: 0.85rem; color: var(--text-dim);">{{ documents | length }} indexed files</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Filename</th>
+                    <th>Format</th>
+                    <th>Vector Chunks</th>
+                    <th>Indexed Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if documents %}
+                    {% for doc in documents %}
+                    <tr>
+                        <td><b>{{ doc.filename }}</b></td>
+                        <td><span class="badge badge-low">{{ doc.file_type | upper }}</span></td>
+                        <td><span style="color: var(--accent-cyan); font-weight: 600;">{{ doc.chunks }} chunks</span></td>
+                        <td style="color: var(--text-muted);">{{ doc.created_at or 'Recently' }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align: center; color: var(--text-dim); padding: 2rem;">
+                            No custom knowledge documents uploaded yet. You can upload PDFs, API documentation, or code guidelines above.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
