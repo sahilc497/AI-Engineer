@@ -1,123 +1,189 @@
-# Complete Setup Guide: How to Run on Another Laptop
+# Complete Setup Guide
 
-Follow this step-by-step guide to set up and run this project on any new laptop (Windows, macOS, or Linux).
+Follow this step-by-step guide to set up, run, and verify the **Autonomous Multi-Agent AI Software Engineer & Testing System** on Windows, macOS, or Linux.
 
 ---
 
-## 1. Prerequisites on the New Laptop
+## 1. Prerequisites
 
-Make sure the new laptop has:
-1. **Python 3.10, 3.11, or 3.12** installed:
+1. **Python 3.10, 3.11, or 3.12**
    - Download from [python.org](https://www.python.org/downloads/)
-   - **Crucial during installation on Windows**: Check the box **"Add Python to PATH"**.
-2. **(Optional) Docker Desktop**:
-   - If installed and running, code executes inside isolated Docker containers.
-   - If not installed, the platform automatically runs in a secure local isolated subprocess.
+   - **Windows:** During installation, check **"Add Python to PATH"**.
+2. **Git** (to clone the repository)
+3. **(Optional) Docker Desktop**
+   - Recommended for isolated containerized test execution (`--network none`, CPU/memory caps).
+   - If Docker is not installed or not running, the system automatically falls back to an isolated local subprocess runner.
+4. **(Optional) Mistral AI API Key**
+   - Needed for live LLM code/spec/test generation and embeddings.
+   - Without a key, you can run offline in `mock` mode (`LLM_PROVIDER=mock`).
 
 ---
 
-## 2. Copy the Project Files
+## 2. Clone or Copy the Project
 
-Copy the project folder to the new laptop (via USB drive, ZIP file, or Git).
+```bash
+git clone https://github.com/sahilc497/AI-Engineer.git
+cd AI-Engineer
+```
 
 > [!IMPORTANT]
-> **DO NOT copy the `.venv` folder**. Virtual environments contain machine-specific binary paths and must be created fresh on the new laptop.
-
-Ensure your folder contains:
-```
-AI Engineer/
-├── app/
-├── tests/
-├── requirements.txt
-├── Dockerfile.sandbox
-├── run.py
-├── start.bat
-├── .env.example
-└── .env
-```
+> If copying files manually between machines, **do not copy `.venv/`** (virtual environments contain machine-specific paths). **Never commit or share your real `.env` file** containing API keys or database credentials.
 
 ---
 
-## 3. Step-by-Step Installation (Windows)
+## 3. Create Virtual Environment & Install Dependencies
 
-Open **PowerShell** or **Command Prompt** as Administrator / standard user, navigate to the project directory:
-
-```powershell
-cd "path\to\AI Engineer"
-```
-
-### Step 3.1: Create a Fresh Virtual Environment
+### Windows (PowerShell)
 ```powershell
 python -m venv .venv
-```
-
-### Step 3.2: Install Dependencies
-```powershell
 & ".venv\Scripts\pip.exe" install --upgrade pip
 & ".venv\Scripts\pip.exe" install -r requirements.txt
 ```
 
-### Step 3.3: Verify / Copy the `.env` Configuration File
-Ensure you have a `.env` file in the project root. If you don't, copy `.env.example` to `.env`:
+### macOS / Linux
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+---
+
+## 4. Configure Environment Variables
+
+Copy `.env.example` to `.env`:
+
 ```powershell
+# Windows (PowerShell)
 Copy-Item .env.example .env
 ```
-Ensure your `.env` contains your Mistral API key and Supabase credentials:
+
+```bash
+# macOS / Linux
+cp .env.example .env
+```
+
+Edit `.env` according to your setup:
+
 ```ini
+# LLM Provider: mistral | mock
 LLM_PROVIDER=mistral
 MODEL_NAME=ministral-8b-latest
 MISTRAL_API_KEY=your_mistral_api_key_here
 
-SUPABASE_URL=your_supabase_url
-SUPABASE_KEY=your_supabase_key
-DATABASE_URL=postgresql+asyncpg://...
+# Database (PostgreSQL / Supabase URI). Leave blank to use automatic local SQLite (.data/app.db).
+DATABASE_URL=
+SUPABASE_URL=
+SUPABASE_KEY=
+
+# Sandbox execution mode: docker | local
+EXECUTION_MODE=docker
 ```
 
-### Step 3.4: Train the ML Bug Severity Model (One-Time Setup)
+> [!TIP]
+> For quick offline testing with no API key or database setup, set `LLM_PROVIDER=mock` and leave `DATABASE_URL=` blank.
+
+---
+
+## 5. Train the ML Bug Severity Model (One-Time)
+
+The repository includes a pre-trained model at `app/ml/bug_severity_model.joblib`. To retrain it locally:
+
 ```powershell
+# Windows (PowerShell)
 & ".venv\Scripts\python.exe" -m app.ml.train
 ```
 
+```bash
+# macOS / Linux
+python -m app.ml.train
+```
+
 ---
 
-## 4. Launch the System
+## 6. Build the Docker Sandbox Image (Optional)
 
-### Option A: Via Batch File
-In PowerShell:
+If you want containerized execution with Docker:
+
+```bash
+docker build -t ai-swe-sandbox:latest -f Dockerfile.sandbox .
+```
+
+If skipped, the system falls back to `python:3.11-slim` (when Docker is running) or to the isolated local subprocess runner.
+
+---
+
+## 7. Launch the Application
+
+### Option A: One-Click Windows Launcher
 ```powershell
 .\start.bat
 ```
-*(In PowerShell, prefix with `.\`)*
+*(Or double-click `start.bat` in Windows File Explorer.)*
 
-Or simply **double-click** `start.bat` in Windows File Explorer!
-
-### Option B: Via Python Directly
+### Option B: Python Entry Point
 ```powershell
+# Windows (PowerShell)
 & ".venv\Scripts\python.exe" run.py
 ```
 
-### Option C: Via Uvicorn
-```powershell
-& ".venv\Scripts\python.exe" -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```bash
+# macOS / Linux
+python run.py
 ```
 
+Add `--reload` for development auto-reload:
+```bash
+python run.py --reload
+```
+
+### Option C: Uvicorn Directly
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Open your browser at **[http://127.0.0.1:8000](http://127.0.0.1:8000)**.
+
 ---
 
-## 5. Open the Web Application
+## 8. Using Project Diagrams
 
-Open any browser on the new laptop:
-👉 **[http://localhost:8000](http://localhost:8000)**
+Every generated project (and existing run in **Run History**) includes a **Project Diagram** tab powered by AST analysis and Mermaid.js:
+
+1. **How It Works — Runtime Execution Flow** (`sequenceDiagram`): Caller interactions, validation error branches, state updates, and return values.
+2. **Step-by-Step Internal Logic Flow** (`flowchart TD`): Actual checks, loops, assignments, and returns inside each core method/function.
+3. **Module Dependency & Architecture Diagram** (`flowchart LR`): `src/`, `tests/`, import edges, and dependencies.
+4. **Class & Module Structure Diagram** (`classDiagram`): Classes, attributes, methods, inheritance, and module functions.
+5. **High-Level Functional Overview** (`flowchart TD`): Architecture pattern, features, implementation/QA counts, and edge cases.
+
+Each diagram can be downloaded as **SVG**, **PNG** (2× dark-background export), copied as raw **Mermaid**, or downloaded together as **`ARCHITECTURE_DIAGRAM.md`** (also bundled inside the project ZIP).
 
 ---
 
-## 6. Verifying the Setup on the New Laptop
+## 9. Verify the Setup
 
-Run the automated tests to ensure everything is operating properly:
+Run the automated test suites:
 
 ```powershell
-# Verify all components (Database, ML model, Sandbox, PDF report)
+# Offline system suite (6 tests: DB init, ML model, sandbox pass/fail, PDF/ZIP packager, diagram generator)
 & ".venv\Scripts\python.exe" -m pytest tests/test_system.py -v -o asyncio_mode=auto
 
-# Test Mistral API connectivity
+# Live Mistral API connectivity test (requires MISTRAL_API_KEY)
 & ".venv\Scripts\python.exe" -m pytest tests/test_mistral.py -v -s -o asyncio_mode=auto
+
+# Full end-to-end multi-agent workflow test (requires LLM API access)
+& ".venv\Scripts\python.exe" -m pytest tests/test_e2e_agent.py -v -s -o asyncio_mode=auto
 ```
+
+On macOS / Linux, replace `& ".venv\Scripts\python.exe" -m pytest` with `pytest` inside your activated virtual environment.
+
+---
+
+## 10. Troubleshooting
+
+- **Port `8000` already in use:** Stop the existing process or run Uvicorn on another port (`uvicorn app.main:app --port 8001`).
+- **Docker daemon not running:** No action required — the runner automatically falls back to the local isolated subprocess sandbox.
+- **Database connection fails:** Leave `DATABASE_URL` blank in `.env` (or ignore the startup fallback warning); the app automatically creates and uses `.data/app.db` (SQLite).
+- **Updated UI/diagrams not showing:** Perform a hard refresh (`Ctrl + Shift + R`) in your browser to clear cached static JS/CSS.
+- **Diagrams show raw text instead of graphics:** Mermaid.js loads from CDN (`cdn.jsdelivr.net`); if offline, the UI automatically displays the raw Mermaid source, which you can copy or download as `.md`.

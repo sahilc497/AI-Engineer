@@ -20,6 +20,7 @@ An enterprise-grade, fully autonomous **Multi-Agent Software Engineering & Testi
 - 🤖 **ML-Powered Bug Severity Classifier**: Custom Scikit-Learn TF-IDF + Random Forest model trained on software diagnostics to classify runtime bug severity (`Critical`, `High`, `Medium`, `Low`).
 - 🔄 **Autonomous Self-Healing Loop**: If tests fail, the Root Cause Analyzer and Self-Healing agents diagnose stack traces, produce targeted code patches, and re-run sandbox tests up to configurable iterations (`MAX_REPAIR_ITERATIONS`).
 - 📊 **Automated PDF Engineering Audit Reports**: Generates downloadable, publication-grade engineering audit reports (via ReportLab) detailing agent reasoning, static analysis findings, test execution matrices, and ML severity scores.
+- 🗺️ **Interactive Project Diagrams (Mermaid.js)**: Deterministically parses generated Python code via `ast` to visualize **Runtime Execution Flow**, **Step-by-Step Internal Logic**, **Module Dependencies**, **Class & Module Structure**, and **Functional Overview** — downloadable as **SVG**, **PNG**, or **`ARCHITECTURE_DIAGRAM.md`** (also bundled in every project ZIP).
 - 💻 **Modern Interactive Web Dashboard**: Dark-mode, glassmorphism UI built with Jinja2 and Tailwind/vanilla CSS for real-time progress monitoring, artifact inspection, and project history.
 
 ---
@@ -95,7 +96,10 @@ AI Engineer/
 │   ├── rag/                  # Document ingestion & vector retrieval
 │   │   ├── ingest.py
 │   │   └── vector_store.py
-│   ├── reporting/            # Automated PDF audit report generator
+│   ├── reporting/            # Automated PDF reports, docs, diagrams & ZIP packager
+│   │   ├── diagram_generator.py
+│   │   ├── docs_generator.py
+│   │   ├── packager.py
 │   │   └── pdf_generator.py
 │   ├── sandbox/              # Sandbox execution runners
 │   │   ├── docker_runner.py
@@ -123,99 +127,27 @@ AI Engineer/
 
 ## 🚀 Quick Start Guide
 
-### 1. Prerequisites
+For complete step-by-step instructions (Windows, macOS, Linux, `.env` options, Docker sandbox setup, Project Diagrams usage, and troubleshooting), follow the **[Setup Guide](SETUP_GUIDE.md)**.
 
-- **Python**: 3.10, 3.11, or 3.12 installed ([python.org](https://www.python.org/downloads/)).
-- **(Optional) Docker Desktop**: Recommended for containerized sandbox execution. If Docker is not running, the system automatically falls back to an isolated local subprocess runner.
+### Minimal Run Steps
 
-### 2. Clone the Repository
-
-```bash
+```powershell
+# 1. Clone and enter the repository
 git clone https://github.com/sahilc497/AI-Engineer.git
 cd AI-Engineer
-```
 
-### 3. Create Virtual Environment & Install Dependencies
-
-On **Windows (PowerShell)**:
-```powershell
+# 2. Create virtual environment and install dependencies (Windows PowerShell)
 python -m venv .venv
-& ".venv\Scripts\pip.exe" install --upgrade pip
 & ".venv\Scripts\pip.exe" install -r requirements.txt
+
+# 3. Copy environment template and add your keys (or set LLM_PROVIDER=mock)
+Copy-Item .env.example .env
+
+# 4. Launch the server (or double-click start.bat)
+& ".venv\Scripts\python.exe" run.py
 ```
 
-On **Linux / macOS**:
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-### 4. Configure Environment Variables
-
-Copy `.env.example` to `.env`:
-
-```bash
-cp .env.example .env     # Linux / macOS
-copy .env.example .env   # Windows Command Prompt
-Copy-Item .env.example .env  # Windows PowerShell
-```
-
-Edit `.env` with your API credentials:
-
-```ini
-# LLM Provider: mistral | groq | openai | gemini | ollama | mock
-LLM_PROVIDER=mistral
-MODEL_NAME=ministral-8b-latest
-MISTRAL_API_KEY=your_mistral_api_key_here
-
-# Database (PostgreSQL / Supabase connection URI or leave blank for local SQLite fallback)
-DATABASE_URL=postgresql+asyncpg://postgres:PASSWORD@db.xxx.supabase.co:5432/postgres
-SUPABASE_URL=your_supabase_url
-SUPABASE_KEY=your_supabase_key
-
-# Sandbox execution mode: docker | local
-EXECUTION_MODE=docker
-```
-
-> **Note**: For offline testing without API keys, set `LLM_PROVIDER=mock`.
-
-### 5. Train the Bug Severity ML Model (One-Time)
-
-Train the Random Forest model on the synthetic software diagnostic dataset:
-
-```bash
-python -m app.ml.train
-```
-
-### 6. Build the Sandbox Docker Image (Optional)
-
-If running in Docker sandbox mode:
-
-```bash
-docker build -t ai-swe-sandbox:latest -f Dockerfile.sandbox .
-```
-
-### 7. Launch the Application
-
-#### Option A: One-Click Launcher (Windows)
-```powershell
-.\start.bat
-```
-
-#### Option B: Via Python Script
-```bash
-python run.py
-```
-
-#### Option C: Via Uvicorn Directly
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-Open your browser and navigate to:
-👉 **[http://localhost:8000](http://localhost:8000)**
+Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** in your browser. See **[SETUP_GUIDE.md](SETUP_GUIDE.md)** for macOS/Linux commands, ML training, Docker image build, and troubleshooting.
 
 ---
 
@@ -241,13 +173,17 @@ pytest tests/test_e2e_agent.py -v -s -o asyncio_mode=auto
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/` | Web dashboard home / project submission interface |
-| `POST` | `/projects/run` | Trigger an autonomous multi-agent engineering workflow |
-| `GET` | `/projects/{run_id}` | Real-time status and artifact viewer for a specific run |
-| `GET` | `/projects/{run_id}/status` | JSON endpoint for live agent state & progress polling |
-| `GET` | `/projects/{run_id}/report` | Download the generated PDF engineering audit report |
+| `POST` | `/project/generate` | Trigger an autonomous multi-agent engineering workflow |
+| `GET` | `/project/{run_id}` | Status, artifacts, and interactive **Project Diagram** viewer |
+| `GET` | `/api/project/{run_id}/status` | JSON endpoint for live agent state & progress polling |
+| `GET` | `/api/project/{run_id}/diagrams` | JSON endpoint returning all generated Mermaid diagrams and stats |
+| `GET` | `/api/project/{run_id}/download/diagrams` | Download `ARCHITECTURE_DIAGRAM.md` containing all Mermaid diagrams |
+| `GET` | `/api/project/{run_id}/download/pdf` | Download the generated PDF engineering audit report |
+| `GET` | `/api/project/{run_id}/download/zip` | Download the packaged project ZIP archive |
 | `GET` | `/history` | Project execution history and archive |
-| `GET` | `/rag` | Document ingestion and semantic search management |
-| `POST` | `/rag/upload` | Ingest specifications (`PDF`, `DOCX`, `TXT`, `MD`) into vector memory |
+| `GET` | `/rag` | Document ingestion and knowledge base management |
+| `POST` | `/api/rag/upload` | Ingest specifications (`PDF`, `DOCX`, `TXT`, `MD`, `JSON`, `PY`) |
+| `GET` | `/health` | Service health check |
 
 ---
 
