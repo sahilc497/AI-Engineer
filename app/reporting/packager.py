@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 from app.reporting.pdf_generator import ProjectReportPDF
 from app.reporting.docs_generator import DocumentationGenerator
+from app.reporting.diagram_generator import DiagramGenerator
 from app.config import settings
 
 logger = logging.getLogger("app.reporting.packager")
@@ -31,15 +32,22 @@ class ProjectPackager:
             logger.error(f"Failed to generate PDF report: {e}")
             pdf_path.write_bytes(b"%PDF-1.4 Empty Report Fallback")
 
-        # 2. Generate Documentation
+        # 2. Generate Documentation & Architecture Diagrams
         readme_content = DocumentationGenerator.generate_readme(spec, run_data.get("requirement", ""))
         install_content = DocumentationGenerator.generate_installation(spec)
         env_content = DocumentationGenerator.generate_env_example()
 
-        # 3. Create ZIP archive
-        zip_path = run_dir / f"{proj_name}.zip"
         source_files = run_data.get("source_code", {})
         test_files = run_data.get("test_code", {})
+        diagrams = DiagramGenerator.generate_all(
+            spec=spec,
+            source_code=source_files,
+            test_code=test_files,
+            title=spec.get("title") or proj_name,
+        )
+
+        # 3. Create ZIP archive
+        zip_path = run_dir / f"{proj_name}.zip"
 
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zip_file:
             # Add source files
@@ -50,10 +58,11 @@ class ProjectPackager:
             for path, code in test_files.items():
                 zip_file.writestr(path, code)
 
-            # Add docs
+            # Add docs & diagrams
             zip_file.writestr("README.md", readme_content)
             zip_file.writestr("INSTALLATION.md", install_content)
             zip_file.writestr(".env.example", env_content)
+            zip_file.writestr("ARCHITECTURE_DIAGRAM.md", diagrams["markdown"])
 
             # Add pytest.ini
             pytest_ini = "[pytest]\npythonpath = .\ntestpaths = tests\n"

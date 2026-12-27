@@ -13,6 +13,7 @@ from app.ml.severity_model import BugSeverityPredictor
 from app.sandbox.local_runner import LocalSandboxRunner
 from app.reporting.pdf_generator import ProjectReportPDF
 from app.reporting.packager import ProjectPackager
+from app.reporting.diagram_generator import DiagramGenerator
 from app.database.connection import init_db
 
 @pytest.mark.asyncio
@@ -126,3 +127,44 @@ def test_pdf_report_and_packager(tmp_path):
     assert pdf_p.exists()
     assert zip_p.stat().st_size > 500
     assert pdf_p.stat().st_size > 1000
+
+    import zipfile
+    with zipfile.ZipFile(zip_p, "r") as zf:
+        assert "ARCHITECTURE_DIAGRAM.md" in zf.namelist()
+
+def test_diagram_generator():
+    """Verify AST-based Mermaid diagram generation produces valid architecture, class, and overview diagrams."""
+    spec = {
+        "title": "Sample Task Service",
+        "architecture_pattern": "Modular Service Layer",
+        "core_features": ["Create Task", "List Tasks"],
+        "edge_cases": ["Empty title", "Duplicate ID"]
+    }
+    source_code = {
+        "src/__init__.py": "",
+        "src/models.py": "class BaseModel:\n    pass\n\nclass Task(BaseModel):\n    title: str\n    def __init__(self, title: str):\n        self.title = title\n",
+        "src/service.py": "from src.models import Task\n\ndef create_task(title: str) -> Task:\n    return Task(title)\n"
+    }
+    test_code = {
+        "tests/__init__.py": "",
+        "tests/test_service.py": "from src.service import create_task\n\ndef test_create():\n    assert create_task('a').title == 'a'\n"
+    }
+
+    diagrams = DiagramGenerator.generate_all(spec=spec, source_code=source_code, test_code=test_code)
+
+    assert "sequenceDiagram" in diagrams["sequence"]
+    assert "flowchart TD" in diagrams["logic_flow"]
+    assert "flowchart LR" in diagrams["architecture"]
+    assert "src/models.py" in diagrams["architecture"]
+    assert "src/service.py" in diagrams["architecture"]
+    assert "tests/test_service.py" in diagrams["architecture"]
+    assert "classDiagram" in diagrams["class_diagram"]
+    assert "class Task" in diagrams["class_diagram"]
+    assert "BaseModel <|-- Task" in diagrams["class_diagram"]
+    assert "create_task(title)" in diagrams["class_diagram"]
+    assert "flowchart TD" in diagrams["overview"]
+    assert "Create Task" in diagrams["overview"]
+    assert diagrams["stats"]["source_modules"] == 3
+    assert diagrams["stats"]["classes"] == 2
+    assert diagrams["stats"]["functions"] == 1
+    assert "```mermaid" in diagrams["markdown"]

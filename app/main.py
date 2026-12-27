@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Request, Form, UploadFile, File, BackgroundTasks, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, desc
@@ -17,6 +17,7 @@ from app.agents.graph import multi_agent_graph
 from app.rag.ingest import IngestionPipeline
 from app.rag.vector_store import VectorStore
 from app.ml.severity_model import BugSeverityPredictor
+from app.reporting.diagram_generator import DiagramGenerator
 
 # Setup logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -116,6 +117,13 @@ async def project_page(request: Request, run_id: str):
     source_files = {a.file_path: a.content for a in artifacts if a.file_type == "source"}
     test_files = {a.file_path: a.content for a in artifacts if a.file_type == "test"}
 
+    diagrams = DiagramGenerator.generate_all(
+        spec=project.spec or {},
+        source_code=source_files,
+        test_code=test_files,
+        title=project.title,
+    )
+
     # Retrieve live memory logs if still running, or default logs
     run_state = active_runs_state.get(run_id, {})
     logs = run_state.get("logs", [f"Status: {project.status}"])
@@ -128,6 +136,7 @@ async def project_page(request: Request, run_id: str):
             "project": project,
             "source_files": source_files,
             "test_files": test_files,
+            "diagrams": diagrams,
             "latest_execution": latest_execution,
             "bug_diagnostic": bug_diagnostic,
             "logs": logs,
@@ -335,6 +344,39 @@ async def download_project_pdf(run_id: str):
         path=proj.pdf_report_path,
         filename=Path(proj.pdf_report_path).name,
         media_type="application/pdf"
+    )
+
+@app.get("/api/project/{run_id}/diagrams")
+async def get_project_diagrams(run_id: str):
+    get_engine()
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(select(ProjectRun).where(ProjectRun.id == run_id))
+        proj = res.scalar_one_or_none()
+        if not proj:
+            raise HTTPException(status_code=404, detail="Project run not found")
+
+        art_res = await session.execute(
+            select(GeneratedArtifact).where(GeneratedArtifact.run_id == run_id)
+        )
+        artifacts = art_res.scalars().all()
+
+    source_files = {a.file_path: a.content for a in artifacts if a.file_type == "source"}
+    test_files = {a.file_path: a.content for a in artifacts if a.file_type == "test"}
+
+    return DiagramGenerator.generate_all(
+        spec=proj.spec or {},
+        source_code=source_files,
+        test_code=test_files,
+        title=proj.title,
+    )
+
+@app.get("/api/project/{run_id}/download/diagrams")
+async def download_project_diagrams(run_id: str):
+    diagrams = await get_project_diagrams(run_id)
+    return PlainTextResponse(
+        content=diagrams["markdown"],
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="ARCHITECTURE_DIAGRAM_{run_id[:8]}.md"'}
     )
 
 @app.post("/api/rag/upload")

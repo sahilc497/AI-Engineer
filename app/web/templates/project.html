@@ -63,6 +63,7 @@
 <!-- Tab Navigation -->
 <div class="tab-nav">
     <button class="tab-btn active" data-tab="tab-overview">Architecture Spec</button>
+    <button class="tab-btn" data-tab="tab-diagram">Project Diagram</button>
     <button class="tab-btn" data-tab="tab-source">Source Code ({{ source_files | length }})</button>
     <button class="tab-btn" data-tab="tab-tests">Pytest Suite ({{ test_files | length }})</button>
     <button class="tab-btn" data-tab="tab-sandbox">Sandbox & Logs</button>
@@ -105,7 +106,164 @@
     </div>
 </div>
 
-<!-- Tab 2: Source Code -->
+<!-- Tab 2: Project Diagram -->
+<div id="tab-diagram" class="tab-pane">
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Visual Project Diagrams</h3>
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.25rem;">
+                    Auto-generated from the project specification and AST analysis of generated Python modules.
+                </p>
+            </div>
+            <a href="/api/project/{{ project.id }}/download/diagrams" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
+                <span>&#11015;</span>
+                <span>Download Markdown (.md)</span>
+            </a>
+        </div>
+
+        <div class="diagram-stats">
+            <div class="diagram-stat-item">
+                <span class="diagram-stat-value">{{ diagrams.stats.source_modules }}</span>
+                <span class="diagram-stat-label">Source Modules</span>
+            </div>
+            <div class="diagram-stat-item">
+                <span class="diagram-stat-value">{{ diagrams.stats.test_modules }}</span>
+                <span class="diagram-stat-label">Test Modules</span>
+            </div>
+            <div class="diagram-stat-item">
+                <span class="diagram-stat-value">{{ diagrams.stats.classes }}</span>
+                <span class="diagram-stat-label">Classes</span>
+            </div>
+            <div class="diagram-stat-item">
+                <span class="diagram-stat-value">{{ diagrams.stats.functions }}</span>
+                <span class="diagram-stat-label">Top-Level Functions</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Diagram 1: Runtime Execution Flow (Sequence Diagram) -->
+    <div class="card diagram-card">
+        <div class="card-header">
+            <div>
+                <h4 class="card-title">1. How It Works — Runtime Execution Flow</h4>
+                <p style="color: var(--text-muted); font-size: 0.82rem; margin-top: 0.2rem;">
+                    Shows how a caller invokes methods, triggers validation checks/errors, updates state, and receives results.
+                </p>
+            </div>
+            <div class="diagram-actions">
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-svg" data-target="src-seq" data-filename="runtime-execution-flow">SVG</button>
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-png" data-target="src-seq" data-filename="runtime-execution-flow">PNG</button>
+                <button type="button" class="btn btn-secondary btn-sm toggle-mermaid-src" data-target="src-seq">Source</button>
+                <button type="button" class="btn btn-secondary btn-sm copy-mermaid-src" data-target="src-seq">Copy Mermaid</button>
+            </div>
+        </div>
+        <div class="mermaid-container">
+            <div class="mermaid-render-target" data-source="src-seq">
+                <span class="mermaid-loading">Click to render diagram...</span>
+            </div>
+        </div>
+        <div id="src-seq" class="code-viewer mermaid-raw" style="display: none; margin-top: 1rem; margin-bottom: 0;">
+            <div class="code-header"><span>Mermaid Source</span></div>
+            <div class="code-content">{{ diagrams.sequence }}</div>
+        </div>
+    </div>
+
+    <!-- Diagram 2: Step-by-Step Internal Logic Flow -->
+    <div class="card diagram-card">
+        <div class="card-header">
+            <div>
+                <h4 class="card-title">2. Step-by-Step Internal Logic Flow</h4>
+                <p style="color: var(--text-muted); font-size: 0.82rem; margin-top: 0.2rem;">
+                    Traces the actual validation checks, loops, assignments, and return paths inside each method/function.
+                </p>
+            </div>
+            <div class="diagram-actions">
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-svg" data-target="src-logic" data-filename="internal-logic-flow">SVG</button>
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-png" data-target="src-logic" data-filename="internal-logic-flow">PNG</button>
+                <button type="button" class="btn btn-secondary btn-sm toggle-mermaid-src" data-target="src-logic">Source</button>
+                <button type="button" class="btn btn-secondary btn-sm copy-mermaid-src" data-target="src-logic">Copy Mermaid</button>
+            </div>
+        </div>
+        <div class="mermaid-container">
+            <div class="mermaid-render-target" data-source="src-logic">
+                <span class="mermaid-loading">Click to render diagram...</span>
+            </div>
+        </div>
+        <div id="src-logic" class="code-viewer mermaid-raw" style="display: none; margin-top: 1rem; margin-bottom: 0;">
+            <div class="code-header"><span>Mermaid Source</span></div>
+            <div class="code-content">{{ diagrams.logic_flow }}</div>
+        </div>
+    </div>
+
+    <!-- Diagram 3: Module Dependencies -->
+    <div class="card diagram-card">
+        <div class="card-header">
+            <h4 class="card-title">3. Module Dependency &amp; Architecture Diagram</h4>
+            <div class="diagram-actions">
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-svg" data-target="src-arch" data-filename="module-architecture">SVG</button>
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-png" data-target="src-arch" data-filename="module-architecture">PNG</button>
+                <button type="button" class="btn btn-secondary btn-sm toggle-mermaid-src" data-target="src-arch">Source</button>
+                <button type="button" class="btn btn-secondary btn-sm copy-mermaid-src" data-target="src-arch">Copy Mermaid</button>
+            </div>
+        </div>
+        <div class="mermaid-container">
+            <div class="mermaid-render-target" data-source="src-arch">
+                <span class="mermaid-loading">Click to render diagram...</span>
+            </div>
+        </div>
+        <div id="src-arch" class="code-viewer mermaid-raw" style="display: none; margin-top: 1rem; margin-bottom: 0;">
+            <div class="code-header"><span>Mermaid Source</span></div>
+            <div class="code-content">{{ diagrams.architecture }}</div>
+        </div>
+    </div>
+
+    <!-- Diagram 4: Class & Function Structure -->
+    <div class="card diagram-card">
+        <div class="card-header">
+            <h4 class="card-title">4. Class &amp; Module Structure Diagram</h4>
+            <div class="diagram-actions">
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-svg" data-target="src-class" data-filename="class-structure">SVG</button>
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-png" data-target="src-class" data-filename="class-structure">PNG</button>
+                <button type="button" class="btn btn-secondary btn-sm toggle-mermaid-src" data-target="src-class">Source</button>
+                <button type="button" class="btn btn-secondary btn-sm copy-mermaid-src" data-target="src-class">Copy Mermaid</button>
+            </div>
+        </div>
+        <div class="mermaid-container">
+            <div class="mermaid-render-target" data-source="src-class">
+                <span class="mermaid-loading">Click to render diagram...</span>
+            </div>
+        </div>
+        <div id="src-class" class="code-viewer mermaid-raw" style="display: none; margin-top: 1rem; margin-bottom: 0;">
+            <div class="code-header"><span>Mermaid Source</span></div>
+            <div class="code-content">{{ diagrams.class_diagram }}</div>
+        </div>
+    </div>
+
+    <!-- Diagram 5: Functional Overview -->
+    <div class="card diagram-card">
+        <div class="card-header">
+            <h4 class="card-title">5. High-Level Functional Overview</h4>
+            <div class="diagram-actions">
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-svg" data-target="src-overview" data-filename="functional-overview">SVG</button>
+                <button type="button" class="btn btn-secondary btn-sm download-mermaid-png" data-target="src-overview" data-filename="functional-overview">PNG</button>
+                <button type="button" class="btn btn-secondary btn-sm toggle-mermaid-src" data-target="src-overview">Source</button>
+                <button type="button" class="btn btn-secondary btn-sm copy-mermaid-src" data-target="src-overview">Copy Mermaid</button>
+            </div>
+        </div>
+        <div class="mermaid-container">
+            <div class="mermaid-render-target" data-source="src-overview">
+                <span class="mermaid-loading">Click to render diagram...</span>
+            </div>
+        </div>
+        <div id="src-overview" class="code-viewer mermaid-raw" style="display: none; margin-top: 1rem; margin-bottom: 0;">
+            <div class="code-header"><span>Mermaid Source</span></div>
+            <div class="code-content">{{ diagrams.overview }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab 3: Source Code -->
 <div id="tab-source" class="tab-pane">
     {% if source_files %}
         {% for path, content in source_files.items() %}
@@ -246,4 +404,8 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 {% endblock %}
