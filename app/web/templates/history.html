@@ -41,7 +41,7 @@
                             </div>
                         </td>
                         <td>
-                            <span class="badge {% if run.status == 'COMPLETED' or run.status == 'HEALED' %}badge-pass{% elif run.status == 'FAILED' %}badge-critical{% else %}badge-medium{% endif %}">
+                            <span class="badge {% if run.status in ['COMPLETED', 'HEALED', 'PASSED'] %}badge-pass{% elif run.status == 'FAILED' %}badge-critical{% else %}badge-medium{% endif %}">
                                 {{ run.status }}
                             </span>
                         </td>

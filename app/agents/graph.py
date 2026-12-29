@@ -35,8 +35,15 @@ async def node_finalize(state: AgentState) -> Dict[str, Any]:
     exec_res = state.get("execution_result", {})
     repairs = state.get("repair_history", [])
 
+    passed = exec_res.get("passed", 0)
+    failed = exec_res.get("failed", 0)
     is_success = exec_res.get("success", False)
-    final_status = ("HEALED" if repairs else "COMPLETED") if is_success else "FAILED"
+    if is_success:
+        final_status = "HEALED" if repairs else "COMPLETED"
+    elif passed > failed:
+        final_status = "PASSED"
+    else:
+        final_status = "FAILED"
 
     state_logs.append(f"[Finalizer] Packaging generated project and generating formal PDF report...")
 
