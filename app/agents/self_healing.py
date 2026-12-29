@@ -1,6 +1,9 @@
 import json
 import logging
+import re
 from typing import Dict, Any
+
+from app.agents.code_parser import extract_files_dict
 from app.agents.state import AgentState
 from app.llm.factory import get_llm_provider
 
@@ -10,17 +13,22 @@ SYSTEM_PROMPT = """You are an Autonomous Software Self-Healing and Repair Specia
 Your mission is to fix the software defect based on the test failure diagnosis and root cause analysis.
 
 REPAIR GUIDELINES:
-1. Examine the root cause diagnosis, failing test output, and current source code.
-2. Produce complete, working updated code for the files requiring fixes.
+1. Examine the root cause diagnosis, failing test output, and current source/test code.
+2. Produce complete, working updated code ONLY for the files requiring fixes.
 3. Preserve existing working features and adhere to type hints and docstrings.
 4. If the failure is a `ModuleNotFoundError` / `ImportError` for an uninstalled third-party package (e.g. `torch`, `tensorflow`, `cv2`, `PIL`, `scipy`), refactor the affected `src/` and `tests/` files to use only the Python standard library (or `numpy`/`pandas`/`scikit-learn`).
-5. Return ONLY a valid JSON object mapping the modified file path(s) to their new full content:
-{
-  "src/main.py": "def fixed_code():\\n    ...",
-  "explanation": "Brief explanation of fix applied"
-}
-Output ONLY the JSON object.
+5. OUTPUT FORMAT: Output ONLY plain-text file blocks (no JSON wrapping) using this exact format, followed by a one-line explanation:
+
+=== FILE: src/main.py ===
+```python
+# complete fixed file content
+```
+=== END FILE ===
+
+=== EXPLANATION ===
+Brief explanation of the fix applied.
 """
+
 
 class SelfHealingAgent:
     """
@@ -57,45 +65,40 @@ Bug Severity:
 Current Project Files:
 {all_files_text}
 
-Provide the repaired file contents in JSON now:"""
+Output the complete repaired file contents using === FILE: path === blocks now:"""
 
         try:
             raw_fix = await self.llm.generate(
                 prompt=prompt,
                 system_prompt=SYSTEM_PROMPT,
-                json_mode=True
+                max_tokens=8192,
+                json_mode=False,
             )
 
-            cleaned = raw_fix.strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.split("```", 2)[1]
-                if cleaned.startswith("json"):
-                    cleaned = cleaned[4:]
-            cleaned = cleaned.strip()
+            patched_map = extract_files_dict(raw_fix, allowed_prefixes=("src/", "tests/"))
+            if not patched_map:
+                raise ValueError("Could not extract repaired file blocks from LLM response")
 
-            repair_data = json.loads(cleaned)
-            if isinstance(repair_data, list):
-                repair_data = repair_data[0] if repair_data and isinstance(repair_data[0], dict) else {}
+            expl_match = re.search(r"===\s*EXPLANATION\s*===\s*(.*)", raw_fix, re.DOTALL | re.IGNORECASE)
+            if expl_match:
+                explanation = expl_match.group(1).strip().splitlines()[0][:200]
+            else:
+                explanation = "Applied automated patch for failing tests"
 
-            explanation_raw = repair_data.pop("explanation", "Applied automated patch for failing assertions")
-            explanation = str(explanation_raw)
-
-            # Apply updated file contents to source_code or test_code
             applied_files = []
-            for file_path, content in repair_data.items():
-                content_str = content if isinstance(content, str) else str(content)
+            for file_path, content in patched_map.items():
                 if file_path in source_code or file_path.startswith("src/"):
-                    source_code[file_path] = content_str
+                    source_code[file_path] = content
                     applied_files.append(file_path)
                 elif file_path in test_code or file_path.startswith("tests/"):
-                    test_code[file_path] = content_str
+                    test_code[file_path] = content
                     applied_files.append(file_path)
 
             repair_record = {
                 "iteration": iteration,
                 "severity": sev_label,
                 "explanation": explanation,
-                "patched_files": applied_files
+                "patched_files": applied_files,
             }
             history.append(repair_record)
 
@@ -110,13 +113,20 @@ Provide the repaired file contents in JSON now:"""
                 "repair_iteration": iteration,
                 "repair_history": history,
                 "status": "REPAIRED",
-                "logs": state_logs
+                "logs": state_logs,
             }
         except Exception as e:
             logger.warning(f"Error executing automated repair: {e}")
-            state_logs.append(f"[SelfHealingAgent] Applied heuristic correction.")
+            history.append({
+                "iteration": iteration,
+                "severity": sev_label,
+                "explanation": f"Repair attempt failed: {str(e)[:120]}",
+                "patched_files": [],
+            })
+            state_logs.append(f"[SelfHealingAgent] Repair iteration {iteration} failed: {e}")
             return {
                 "repair_iteration": iteration,
+                "repair_history": history,
                 "status": "REPAIRED",
-                "logs": state_logs
+                "logs": state_logs,
             }

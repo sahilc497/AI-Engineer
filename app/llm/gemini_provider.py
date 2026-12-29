@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 from typing import List, Optional
@@ -12,6 +13,7 @@ logger = logging.getLogger("app.llm.gemini")
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_GEMINI_EMBEDDING_MODEL = "text-embedding-004"
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
 class GeminiProvider(BaseLLMProvider):
@@ -61,30 +63,56 @@ class GeminiProvider(BaseLLMProvider):
         if system_prompt:
             payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-        try:
-            async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
-                response = await client.post(
-                    url,
-                    headers={"x-goog-api-key": self.api_key},
-                    json=payload,
-                )
-                if response.status_code >= 400:
-                    raise RuntimeError(
-                        f"Gemini API HTTP {response.status_code}: {response.text[:400]}"
-                    )
-                data = response.json()
+        max_attempts = 4
+        last_error: Optional[Exception] = None
 
-            candidates = data.get("candidates") or []
-            if not candidates:
-                raise ValueError(f"Gemini returned no candidates: {data}")
-            parts = (candidates[0].get("content") or {}).get("parts") or []
-            text = "".join(part.get("text", "") for part in parts)
-            if not text:
-                raise ValueError(f"Gemini returned empty text: {data}")
-            return text
-        except Exception as e:
-            logger.error(f"Error calling Gemini API ({self.model_name}): {e}")
-            raise
+        for attempt in range(1, max_attempts + 1):
+            try:
+                async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
+                    response = await client.post(
+                        url,
+                        headers={"x-goog-api-key": self.api_key},
+                        json=payload,
+                    )
+                    if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_attempts:
+                        wait_s = 2 ** attempt
+                        logger.warning(
+                            f"Gemini API HTTP {response.status_code} (attempt {attempt}/{max_attempts}); "
+                            f"retrying in {wait_s}s..."
+                        )
+                        await asyncio.sleep(wait_s)
+                        continue
+                    if response.status_code >= 400:
+                        raise RuntimeError(
+                            f"Gemini API HTTP {response.status_code}: {response.text[:400]}"
+                        )
+                    data = response.json()
+
+                candidates = data.get("candidates") or []
+                if not candidates:
+                    raise ValueError(f"Gemini returned no candidates: {data}")
+                parts = (candidates[0].get("content") or {}).get("parts") or []
+                text = "".join(part.get("text", "") for part in parts)
+                if not text:
+                    raise ValueError(f"Gemini returned empty text: {data}")
+                return text
+            except (httpx.TimeoutException, httpx.TransportError) as e:
+                last_error = e
+                if attempt < max_attempts:
+                    wait_s = 2 ** attempt
+                    logger.warning(
+                        f"Gemini network error (attempt {attempt}/{max_attempts}): {e}; retrying in {wait_s}s..."
+                    )
+                    await asyncio.sleep(wait_s)
+                    continue
+                logger.error(f"Error calling Gemini API ({self.model_name}): {e}")
+                raise
+            except Exception as e:
+                last_error = e
+                logger.error(f"Error calling Gemini API ({self.model_name}): {e}")
+                raise
+
+        raise RuntimeError(f"Gemini API failed after {max_attempts} attempts: {last_error}")
 
     async def generate_embeddings(self, texts: List[str]) -> List[List[float]]:
         if not texts:
