@@ -53,12 +53,23 @@ class CodeGeneratorAgent:
                 pass
 
         import re
+        # Try JSON-like key/value extraction
         matches = re.findall(r'"(src/[^"]+)"\s*:\s*"((?:[^"\\]|\\.)*)"', cleaned, re.DOTALL)
         if matches:
             return {
                 m[0]: m[1].encode().decode("unicode_escape", errors="replace")
                 for m in matches
             }
+
+        # Fallback: parse === FILE: src/... === blocks (immune to JSON escaping issues)
+        block_matches = re.findall(
+            r"===\s*FILE:\s*(src/[^\n=]+?)\s*===\s*(?:```(?:python)?\s*)?(.*?)(?:\s*```)?\s*(?====\s*FILE:|===\s*END\s*FILE|\Z)",
+            raw_code or "",
+            re.DOTALL | re.IGNORECASE,
+        )
+        if block_matches:
+            return {path.strip(): body.strip() + "\n" for path, body in block_matches if body.strip()}
+
         return None
 
     async def run(self, state: AgentState) -> Dict[str, Any]:
@@ -95,19 +106,24 @@ Generate all required source code files in the 'src/' directory now:"""
 
             files_dict = self._extract_files_dict(raw_code)
 
-            # Retry once with a stricter concise-output instruction if JSON was truncated/malformed
+            # Retry once with plain-text FILE blocks (avoids JSON escaping/truncation bugs)
             if not files_dict:
-                logger.warning("First code generation response could not be parsed as JSON. Retrying concisely...")
-                state_logs.append("[CodeGenerator] Response truncated/malformed; retrying with concise modular output...")
-                retry_prompt = (
-                    prompt
-                    + "\n\nIMPORTANT: Keep each file concise and ensure the ENTIRE response is strictly valid, complete JSON."
+                logger.warning("First code generation response could not be parsed as JSON. Retrying with plain-text file blocks...")
+                state_logs.append("[CodeGenerator] JSON parse failed; retrying with plain-text file blocks...")
+                block_prompt = (
+                    f"{prompt}\n\n"
+                    "IMPORTANT: Do NOT output JSON. Output 2-4 concise Python files using this exact format:\n"
+                    "=== FILE: src/main.py ===\n"
+                    "```python\n"
+                    "# complete python code here\n"
+                    "```\n"
+                    "=== END FILE ==="
                 )
                 raw_code = await self.llm.generate(
-                    prompt=retry_prompt,
-                    system_prompt=SYSTEM_PROMPT,
+                    prompt=block_prompt,
+                    system_prompt="You are an elite Staff Software Engineer. Output only clean Python files using === FILE: path === markers.",
                     max_tokens=8192,
-                    json_mode=True
+                    json_mode=False
                 )
                 files_dict = self._extract_files_dict(raw_code)
 
