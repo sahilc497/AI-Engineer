@@ -10,7 +10,7 @@ aiofiles>=23.2.1
 langgraph>=0.0.30
 langchain-core>=0.1.30
 
-# LLM Provider
+# LLM Providers (Mistral SDK + Gemini REST API via httpx)
 mistralai>=1.0.0
 httpx>=0.27.0
 
@@ -41,3 +41,6 @@ reportlab>=4.1.0
 
 # Sandbox Execution
 docker>=7.0.0
+
+# Optional (uncomment only if running generated computer vision projects locally)
+# opencv-python>=4.8.0
