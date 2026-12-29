@@ -13,7 +13,8 @@ REPAIR GUIDELINES:
 1. Examine the root cause diagnosis, failing test output, and current source code.
 2. Produce complete, working updated code for the files requiring fixes.
 3. Preserve existing working features and adhere to type hints and docstrings.
-4. Return ONLY a valid JSON object mapping the modified file path(s) to their new full content:
+4. If the failure is a `ModuleNotFoundError` / `ImportError` for an uninstalled third-party package (e.g. `torch`, `tensorflow`, `cv2`, `PIL`, `scipy`), refactor the affected `src/` and `tests/` files to use only the Python standard library (or `numpy`/`pandas`/`scikit-learn`).
+5. Return ONLY a valid JSON object mapping the modified file path(s) to their new full content:
 {
   "src/main.py": "def fixed_code():\\n    ...",
   "explanation": "Brief explanation of fix applied"

@@ -13,9 +13,10 @@ CRITICAL CODE REQUIREMENTS:
 1. Always write clean, self-contained Python code.
 2. Include complete type annotations, docstrings, and input validation.
 3. Handle edge cases (empty collections, division by zero, invalid types, null checks).
-4. Organize into modular files inside the 'src/' directory (e.g., 'src/__init__.py', 'src/models.py', 'src/service.py', 'src/main.py').
+4. Organize into 2-4 clean, concise modular files inside the 'src/' directory (e.g., 'src/__init__.py', 'src/models.py', 'src/service.py', 'src/main.py').
 5. Ensure files cleanly import from one another using absolute or package-relative imports (e.g. `from src.models import ...`).
-6. Return a valid JSON object mapping file path to the file content string:
+6. DEPENDENCY RULE: Only use the Python 3.10+ standard library (and optionally `numpy`, `pandas`, or `scikit-learn` if truly required). Do NOT import uninstalled third-party packages such as `torch`, `tensorflow`, `keras`, `cv2`, `PIL`, `scipy`, or `skimage`. If a requirement mentions deep learning, computer vision, or medical imaging, implement a clean, self-contained pure-Python / `numpy` / `scikit-learn` simulation or feature-based pipeline that works out of the box in the sandbox.
+7. Return a valid JSON object mapping file path to the file content string:
 {
   "src/__init__.py": "# package\\n",
   "src/models.py": "class Task:...\\n",
@@ -31,6 +32,34 @@ class CodeGeneratorAgent:
 
     def __init__(self):
         self.llm = get_llm_provider()
+
+    @staticmethod
+    def _extract_files_dict(raw_code: str) -> Dict[str, str] | None:
+        cleaned = (raw_code or "").strip()
+        if cleaned.startswith("```"):
+            parts = cleaned.split("```", 2)
+            if len(parts) >= 2:
+                cleaned = parts[1]
+                if cleaned.startswith("json"):
+                    cleaned = cleaned[4:]
+        cleaned = cleaned.strip()
+
+        for strict in (True, False):
+            try:
+                parsed = json.loads(cleaned, strict=strict)
+                if isinstance(parsed, dict) and parsed:
+                    return {str(k): str(v) for k, v in parsed.items()}
+            except Exception:
+                pass
+
+        import re
+        matches = re.findall(r'"(src/[^"]+)"\s*:\s*"((?:[^"\\]|\\.)*)"', cleaned, re.DOTALL)
+        if matches:
+            return {
+                m[0]: m[1].encode().decode("unicode_escape", errors="replace")
+                for m in matches
+            }
+        return None
 
     async def run(self, state: AgentState) -> Dict[str, Any]:
         req = state["requirement"]
@@ -60,34 +89,30 @@ Generate all required source code files in the 'src/' directory now:"""
             raw_code = await self.llm.generate(
                 prompt=prompt,
                 system_prompt=SYSTEM_PROMPT,
+                max_tokens=8192,
                 json_mode=True
             )
 
-            cleaned = raw_code.strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.split("```", 2)[1]
-                if cleaned.startswith("json"):
-                    cleaned = cleaned[4:]
-            cleaned = cleaned.strip()
+            files_dict = self._extract_files_dict(raw_code)
 
-            files_dict = None
-            try:
-                files_dict = json.loads(cleaned)
-            except Exception:
-                try:
-                    files_dict = json.loads(cleaned, strict=False)
-                except Exception:
-                    # Regex extraction fallback for JSON-formatted files
-                    import re
-                    matches = re.findall(r'"(src/[^"]+)"\s*:\s*"((?:[^"\\]|\\.)*)"', cleaned, re.DOTALL)
-                    if matches:
-                        files_dict = {
-                            m[0]: m[1].encode().decode('unicode_escape', errors='replace')
-                            for m in matches
-                        }
+            # Retry once with a stricter concise-output instruction if JSON was truncated/malformed
+            if not files_dict:
+                logger.warning("First code generation response could not be parsed as JSON. Retrying concisely...")
+                state_logs.append("[CodeGenerator] Response truncated/malformed; retrying with concise modular output...")
+                retry_prompt = (
+                    prompt
+                    + "\n\nIMPORTANT: Keep each file concise and ensure the ENTIRE response is strictly valid, complete JSON."
+                )
+                raw_code = await self.llm.generate(
+                    prompt=retry_prompt,
+                    system_prompt=SYSTEM_PROMPT,
+                    max_tokens=8192,
+                    json_mode=True
+                )
+                files_dict = self._extract_files_dict(raw_code)
 
             if not files_dict or not isinstance(files_dict, dict):
-                raise ValueError("Could not extract file dictionary from LLM response")
+                raise ValueError("Could not extract file dictionary from LLM response after retry")
 
             # Ensure src/__init__.py exists
             if "src/__init__.py" not in files_dict:
@@ -104,6 +129,7 @@ Generate all required source code files in the 'src/' directory now:"""
         except Exception as e:
             logger.warning(f"Error parsing generated code JSON ({e}), creating robust default module.")
             proj_name = spec.get("project_name", "app")
+            state_logs.append(f"[CodeGenerator] WARNING: Falling back to generic stub because LLM code generation failed: {e}")
             default_files = {
                 "src/__init__.py": "# Autonomous Generated Package\n",
                 "src/main.py": f"""\"\"\"

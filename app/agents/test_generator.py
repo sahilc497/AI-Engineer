@@ -16,7 +16,8 @@ TESTING GUIDELINES:
    - Edge cases (zero values, negative numbers, empty strings/lists, None values)
    - Input validation and exception testing with `pytest.raises(...)`
 3. Always import modules correctly from `src` (e.g. `from src.main import ...`).
-4. Output ONLY a valid JSON object mapping test file path to code content:
+4. DEPENDENCY RULE: Only import `pytest`, Python standard library modules, and packages already used by the provided `src/` code. Do NOT introduce uninstalled packages like `torch`, `tensorflow`, `keras`, `cv2`, or `PIL` in tests.
+5. Output ONLY a valid JSON object mapping test file path to code content:
 {
   "tests/__init__.py": "# test suite\\n",
   "tests/test_main.py": "import pytest\\nfrom src.main import ...\\n"
