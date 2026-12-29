@@ -1,6 +1,7 @@
 import logging
 from app.config import settings
 from app.llm.base import BaseLLMProvider
+from app.llm.gemini_provider import GeminiProvider
 from app.llm.mistral_provider import MistralProvider
 from app.llm.mock_provider import MockLLMProvider
 
@@ -20,6 +21,11 @@ def get_llm_provider(force_provider: str = None) -> BaseLLMProvider:
             logger.warning("MISTRAL_API_KEY is empty. Falling back to Mock provider.")
             return MockLLMProvider()
         return MistralProvider()
+    elif provider_name == "gemini":
+        if not settings.GEMINI_API_KEY:
+            logger.warning("GEMINI_API_KEY is empty. Falling back to Mock provider.")
+            return MockLLMProvider()
+        return GeminiProvider()
     elif provider_name == "mock":
         return MockLLMProvider()
     else:
